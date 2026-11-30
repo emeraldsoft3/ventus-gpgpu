@@ -243,7 +243,10 @@ class Scheduler(params: InclusiveCacheParameters_lite) extends Module
 
   val dir_result_buffer=Module(new Queue(new DirectoryResult_lite_victim(params),1))
 
-  dir_result_buffer.io.enq.valid:= directory.io.result.valid && (directory.io.result.bits.hit || directory.io.result.bits.dirty || directory.io.result.bits.last_flush) //hit or miss dirty, sourceD don't care if dirty when hit
+  // Gate on directory.io.result.fire (not .valid) so backpressure on
+  // directory.io.result.ready cannot enqueue duplicate dirty-victim evictions
+  // or hits into dir_result_buffer across stall cycles.
+  dir_result_buffer.io.enq.valid:= directory.io.result.fire && (directory.io.result.bits.hit || directory.io.result.bits.dirty || directory.io.result.bits.last_flush) //hit or miss dirty, sourceD don't care if dirty when hit
   dir_result_buffer.io.enq.bits:=directory.io.result.bits
 
   dir_result_buffer.io.deq.ready:= !schedule.d.valid && sourceD.io.req.ready
