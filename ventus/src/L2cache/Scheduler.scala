@@ -478,7 +478,10 @@ class Scheduler(params: InclusiveCacheParameters_lite) extends Module
   //   (drain dive 实证最长 burst=2, depth-1 撞 2-burst 即丢; depth-4 留余量)。配下方 flush-优先 drain + fire-gated clear。
   val dir_result_buffer = Module(new Queue(new DirectoryResult_lite_victim(params), 4, pipe = true))
 
-  dir_result_buffer.io.enq.valid:= directory.io.result.valid && (directory.io.result.bits.hit || directory.io.result.bits.dirty || directory.io.result.bits.last_flush) //hit or miss dirty, sourceD don't care if dirty when hit
+  // Gate on directory.io.result.fire (not .valid) so backpressure from
+  // requests.push.ready or primaryMissCanTrack cannot enqueue duplicate
+  // dirty-victim evictions or hits into dir_result_buffer across stall cycles.
+  dir_result_buffer.io.enq.valid:= directory.io.result.fire && (directory.io.result.bits.hit || directory.io.result.bits.dirty || directory.io.result.bits.last_flush) //hit or miss dirty, sourceD don't care if dirty when hit
   dir_result_buffer.io.enq.bits:=directory.io.result.bits
 
   // lud-002/srad Bug C 修(B-2): flush 写回优先于 refill(schedule.d) 占 sourceD。
