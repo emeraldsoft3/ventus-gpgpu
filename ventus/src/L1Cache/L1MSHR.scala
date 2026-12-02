@@ -489,9 +489,9 @@ class SpecialMSHR(val bABits: Int, val tIWidth: Int, val InstrIdBits: Int, val N
   val conditionVec = Wire(Vec(NMshrEntry, Bool()))
 
   for (i <- 0 until NMshrEntry) {
-    conditionVec(i) := entry_valid(i) && (type_Access(i) === 0.U) && !(i.asUInt === entryMatchMissRsp && io.missRspIn.valid)
+    conditionVec(i) := entry_valid(i) && (type_Access(i) === 0.U) && !(i.asUInt === entryMatchMissRsp && io.missRspIn.fire)
   }
-  probeMatchRsp := (OHToUInt(entryMatchProbeBlock ) === entryMatchMissRsp) && io.missRspIn.valid
+  probeMatchRsp := (OHToUInt(entryMatchProbeBlock ) === entryMatchMissRsp) && io.missRspIn.fire
   io.probeOut_st1.hitblock := entryMatchProbeBlock.orR && !probeMatchRsp
   io.probeOut_st1.hitblockIdx := OHToUInt(entryMatchProbeBlock)
   io.probeOut_st1.LRexist := conditionVec.reduce(_||_)
@@ -502,8 +502,7 @@ class SpecialMSHR(val bABits: Int, val tIWidth: Int, val InstrIdBits: Int, val N
    for (iofEn <- 0 until NMshrEntry) {
       when(iofEn.asUInt === entryStatus.io.next  && io.missReq.fire && io.missReq.bits.Type =/= 0.U) {
         entry_valid(iofEn) := true.B
-      }.elsewhen(iofEn.asUInt === entryMatchMissRsp  &&
-        io.missRspIn.valid && missRspOut_st1.io.enq.ready) {
+      }.elsewhen(iofEn.asUInt === entryMatchMissRsp && io.missRspIn.fire) {
         entry_valid(iofEn) := false.B
       }
     }//order of when & elsewhen matters, as elsewhen cover some cases of when, but no op to them
